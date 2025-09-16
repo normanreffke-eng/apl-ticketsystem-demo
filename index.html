@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>APL Ticketsystem – Demo</title>
+  <meta name="description" content="APL-internes Ticketsystem – Single File, TailwindCSS, Font Awesome, Vanilla JS. Rollen, Dashboard, Liste, CSV, Modal." />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnHhp6fW7wP3QzyQ0N1G6v1Vb3r5bqC9F2o8d9t4EwXKkzK0R2mQp4gqj0QYxTgYtq7mH3wqR3VnXhW5G6QG8g==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root{
+      --brand-from:#c01919; /* APL Rot (Platzhalter) */
+      --brand-to:#0f172a;  /* Tiefes Anthrazit */
+      --accent-green:#059669;--accent-orange:#ea580c;--accent-red:#dc2626;
+      --card:#ffffff;--bg:#f9fafb;--text:#111827;--sub:#6b7280
+    }
+    .brand-grad{background:linear-gradient(135deg,var(--brand-from),var(--brand-to))}
+    .chip{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.15rem .6rem;font-size:.75rem;font-weight:600}
+    .chip-gray{background:#eef2ff;color:#3730a3}
+    .chip-blue{background:#dbeafe;color:#1e40af}
+    .chip-amber{background:#fef3c7;color:#92400e}
+    .chip-green{background:#dcfce7;color:#065f46}
+    .chip-red{background:#fee2e2;color:#991b1b}
+    .fade-in{animation:fade .24s ease-out}
+    @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+    .modal-backdrop{background:rgba(17,24,39,.6)}
+  </style>
+</head>
+<body class="bg-[var(--bg)] text-[var(--text)] font-sans">
+  <!-- LOGIN -->
+  <section id="login" class="min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-xl bg-white rounded-2xl shadow-xl overflow-hidden fade-in">
+      <div class="brand-grad h-2"></div>
+      <div class="p-8">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-10 h-10 rounded-xl brand-grad"></div>
+          <div>
+            <h1 class="text-xl font-extrabold">APL Ticketsystem</h1>
+            <p class="text-sm text-[var(--sub)]">Interne Service‑Tickets – Demo</p>
+          </div>
+        </div>
+        <label class="block text-sm font-semibold mb-1">Benutzer & Rolle</label>
+        <select id="userSelect" class="w-full border rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-red-400 mb-4"></select>
+        <button id="btnLogin" class="w-full py-3 rounded-xl text-white font-bold brand-grad hover:opacity-95 active:opacity-90">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i>Einloggen
+        </button>
+        <p class="text-xs text-[var(--sub)] mt-4">Hinweis: Demo setzt Rollenrechte clientseitig durch und simuliert Server-Verhalten.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP SHELL -->
+  <section id="app" class="hidden min-h-screen">
+    <!-- Topbar -->
+    <header class="sticky top-0 z-30 bg-white/80 backdrop-blur border-b">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg brand-grad"></div>
+          <div class="font-extrabold">APL Ticketsystem</div>
+          <span class="text-sm text-[var(--sub)] hidden md:inline">| APL Demo</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="activeUserBadge" class="chip chip-gray"></span>
+          <button id="btnLogout" class="px-3 py-2 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>Logout</button>
+        </div>
+      </div>
+      <!-- Tabs -->
+      <nav class="border-t bg-white">
+        <div class="max-w-7xl mx-auto px-4 overflow-x-auto">
+          <ul id="tabs" class="flex gap-1 py-2 text-sm font-semibold">
+            <li><button data-tab="dashboard" class="tab active px-3 py-2 rounded-lg hover:bg-gray-100">Dashboard</button></li>
+            <li><button data-tab="tickets" class="tab px-3 py-2 rounded-lg hover:bg-gray-100">Tickets</button></li>
+            <li><button data-tab="create" class="tab px-3 py-2 rounded-lg hover:bg-gray-100">Beleg erstellen</button></li>
+            <li><button data-tab="dut" class="tab px-3 py-2 rounded-lg hover:bg-gray-100">APL‑Laufzettel</button></li>
+            <li><button data-tab="admin" class="tab px-3 py-2 rounded-lg hover:bg-gray-100">Administration</button></li>
+          </ul>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main -->
+    <main class="max-w-7xl mx-auto p-4 space-y-6">
+      <!-- DASHBOARD -->
+      <section id="view-dashboard" class="fade-in">
+        <div class="grid md:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow">
+            <div class="text-sm text-[var(--sub)]">Alle Tickets</div>
+            <div id="metricAll" class="text-3xl font-extrabold">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow">
+            <div class="text-sm text-[var(--sub)]">Offen</div>
+            <div id="metricOpen" class="text-3xl font-extrabold">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow">
+            <div class="text-sm text-[var(--sub)]">Meine Tickets</div>
+            <div id="metricMine" class="text-3xl font-extrabold">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow">
+            <div class="text-sm text-[var(--sub)]">SLA Durchschnitt</div>
+            <div class="text-3xl font-extrabold">4.2 h</div>
+          </div>
+        </div>
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="md:col-span-2 bg-white rounded-2xl p-4 shadow">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-bold">Aktuelle Tickets</h2>
+              <button class="text-red-600 text-sm" data-goto="tickets">alle ansehen →</button>
+            </div>
+            <ul id="recentList" class="divide-y"></ul>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow">
+            <h2 class="font-bold mb-2">Rollen & Rechte</h2>
+            <div id="permView" class="text-sm text-[var(--sub)]"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TICKETS LIST -->
+      <section id="view-tickets" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 shadow">
+          <div class="flex flex-col md:flex-row md:items-end gap-3 mb-3">
+            <div class="flex-1">
+              <label class="text-xs font-semibold">Suche</label>
+              <input id="q" class="w-full border rounded-xl p-2" placeholder="Titel, Beschreibung, Person, Tag…" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Status</label>
+              <select id="fStatus" class="border rounded-xl p-2 min-w-[12rem]"></select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Priorität</label>
+              <select id="fPrio" class="border rounded-xl p-2 min-w-[12rem]"></select>
+            </div>
+            <button id="btnExportCSV" class="px-4 py-2 rounded-xl border hover:bg-gray-50"><i class="fa-solid fa-file-csv mr-2"></i>CSV</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left text-[var(--sub)]">
+                  <th class="py-2 pr-4"><button data-sort="ticket_number" class="hover:underline">Ticket</button></th>
+                  <th class="py-2 pr-4"><button data-sort="title" class="hover:underline">Titel</button></th>
+                  <th class="py-2 pr-4">Requester</th>
+                  <th class="py-2 pr-4">Assignee</th>
+                  <th class="py-2 pr-4">Status</th>
+                  <th class="py-2 pr-4">Prio</th>
+                  <th class="py-2 pr-4"><button data-sort="due_date" class="hover:underline">Fällig</button></th>
+                  <th class="py-2 pr-4">Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="ticketRows" class="align-top"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CREATE TICKET -->
+      <section id="view-create" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 shadow">
+          <h2 class="font-bold mb-3">Neues Ticket</h2>
+          <form id="createForm" class="grid md:grid-cols-2 gap-4" onsubmit="return false;">
+            <div>
+              <label class="text-xs font-semibold">Titel</label>
+              <input name="title" class="w-full border rounded-xl p-2" required>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Priorität</label>
+              <select name="prio" class="w-full border rounded-xl p-2"></select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Kategorie</label>
+              <input name="category" class="w-full border rounded-xl p-2" placeholder="Hardware, Software, Netzwerk…">
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Fälligkeitsdatum</label>
+              <input type="date" name="due" class="w-full border rounded-xl p-2">
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold">Beschreibung</label>
+              <textarea name="desc" class="w-full border rounded-xl p-3 min-h-[120px]"></textarea>
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold">Tags (Komma‑getrennt)</label>
+              <input name="tags" class="w-full border rounded-xl p-2" placeholder="vpn, outlook, hardware">
+            </div>
+            <div class="md:col-span-2 flex items-center gap-2">
+              <button id="btnCreateTicket" class="px-4 py-2 rounded-xl text-white brand-grad font-bold"><i class="fa-solid fa-plus mr-2"></i>Erstellen</button>
+              <span class="text-xs text-[var(--sub)]">Nur erlaubt, wenn die aktuelle Rolle <strong>create</strong> darf.</span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- APL RUNS (Placeholder-View) -->
+      <section id="view-dut" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 shadow">
+          <h2 class="font-bold mb-3">APL‑Laufzettel</h2>
+          <p class="text-sm text-[var(--sub)] mb-3">Hier könnten laufende Umlaufzettel, Stationen und Freigaben angezeigt werden. Diese Demo fokussiert das Ticketsystem – Navigation & Rechte sind real.</p>
+          <ul class="list-disc pl-6 text-sm space-y-1">
+            <li>Stationen-Board mit Statuschips</li>
+            <li>Unterschriften & Zeitstempel</li>
+            <li>PDF‑Export und Audit‑Log</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ADMIN -->
+      <section id="view-admin" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 shadow">
+          <h2 class="font-bold mb-3">Administration</h2>
+          <p class="text-sm text-[var(--sub)] mb-4">Sichtbar, wenn die Rolle <strong>users.read</strong> darf.</p>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left text-[var(--sub)]">
+                  <th class="py-2 pr-4">ID</th>
+                  <th class="py-2 pr-4">Name</th>
+                  <th class="py-2 pr-4">Rolle</th>
+                </tr>
+              </thead>
+              <tbody id="userRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- DETAILS MODAL -->
+  <div id="modal" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden fade-in">
+      <div class="brand-grad h-2"></div>
+      <div class="p-4">
+        <div class="flex items-start justify-between">
+          <h3 id="modalTitle" class="text-lg font-extrabold">Ticket</h3>
+          <button id="btnCloseModal" class="p-2 rounded-lg hover:bg-gray-100"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="modalBody" class="text-sm text-[var(--sub)] leading-relaxed"></div>
+        <div id="modalTags" class="mt-3 flex flex-wrap gap-2"></div>
+        <div class="mt-4 grid md:grid-cols-2 gap-4">
+          <div>
+            <h4 class="font-bold mb-2">Aktionen</h4>
+            <div id="actionBtns" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div>
+            <h4 class="font-bold mb-2">Anhänge</h4>
+            <div id="dropZone" class="border-2 border-dashed rounded-xl p-4 text-center text-sm text-[var(--sub)]">
+              <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Datei hierher ziehen oder klicken
+              <input id="fileInput" type="file" class="hidden" multiple>
+            </div>
+            <ul id="fileList" class="mt-2 text-sm"></ul>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 flex justify-end gap-2 border-t">
+        <button id="btnSaveChanges" class="px-4 py-2 rounded-xl text-white brand-grad font-bold hidden"><i class="fa-solid fa-floppy-disk mr-2"></i>Speichern</button>
+        <button id="btnCloseModal2" class="px-4 py-2 rounded-xl border hover:bg-gray-50">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toasts" class="fixed bottom-4 right-4 space-y-2 z-50"></div>
+
+  <script>
+    // ---------- Demo Data ----------
+    const demoUsers = [
+      {id: 1, first_name: 'Max', last_name: 'Administrator', role_name: 'Super Admin', role_id: 1},
+      {id: 2, first_name: 'Sarah', last_name: 'Weber', role_name: 'IT Manager', role_id: 2},
+      {id: 3, first_name: 'Tom', last_name: 'Mueller', role_name: 'Support Agent', role_id: 3},
+      {id: 4, first_name: 'Lisa', last_name: 'Schmidt', role_name: 'Support Agent', role_id: 3},
+      {id: 5, first_name: 'Michael', last_name: 'Wagner', role_name: 'Team Lead', role_id: 4},
+      {id: 6, first_name: 'Anna', last_name: 'Klein', role_name: 'Employee', role_id: 5},
+      {id: 7, first_name: 'Peter', last_name: 'Schulz', role_name: 'Client', role_id: 6}
+    ];
+
+    const statuses = [
+      {id: 1, name: 'Neu', color: '#6b7280'},
+      {id: 2, name: 'In Bearbeitung', color: '#2563eb'},
+      {id: 3, name: 'Warten auf Antwort', color: '#d97706'},
+      {id: 4, name: 'Warten auf Genehmigung', color: '#7c3aed'},
+      {id: 5, name: 'Geschlossen', color: '#059669'}
+    ];
+
+    const priorities = [
+      {id: 1, name: 'Kritisch', color: '#dc2626'},
+      {id: 2, name: 'Hoch', color: '#ea580c'},
+      {id: 3, name: 'Normal', color: '#059669'},
+      {id: 4, name: 'Niedrig', color: '#6b7280'}
+    ];
+
+    const demoTickets = [
+      { id: 1, ticket_number: 'TK-2024-001', title: 'Laptop startet nicht mehr', description: 'Schwarzer Bildschirm nach Windows Update.', priority_name: 'Kritisch', priority_color: '#dc2626', status_name: 'In Bearbeitung', status_color: '#2563eb', category_name: 'Hardware', requester_name: 'Anna Klein', assignee_name: 'Tom Mueller', created_at: '2024-12-08T09:15:00Z', due_date: '2024-12-10T09:00:00Z', tags: ['hardware','laptop','urgent','windows-update'] },
+      { id: 2, ticket_number: 'TK-2024-002', title: 'E-Mail Synchronisation funktioniert nicht', description: 'Outlook synchronisiert nicht.', priority_name: 'Hoch', priority_color: '#ea580c', status_name: 'In Bearbeitung', status_color: '#2563eb', category_name: 'Software', requester_name: 'Peter Schulz', assignee_name: 'Lisa Schmidt', created_at: '2024-12-08T11:30:00Z', due_date: '2024-12-12T16:00:00Z', tags: ['email','outlook','synchronization'] },
+      { id: 3, ticket_number: 'TK-2024-003', title: 'Neuen Mitarbeiter anlegen', description: 'Zugänge einrichten: E‑Mail, AD, VPN.', priority_name: 'Normal', priority_color: '#059669', status_name: 'Neu', status_color: '#6b7280', category_name: 'Software', requester_name: 'Sarah Weber', assignee_name: 'Tom Mueller', created_at: '2024-12-07T16:20:00Z', due_date: '2024-12-15T08:00:00Z', tags: ['new-employee','access-rights','onboarding'] },
+      { id: 4, ticket_number: 'TK-2024-004', title: 'Drucker druckt nur leere Seiten', description: 'Canon druckt weiße Seiten. Toner gewechselt.', priority_name: 'Hoch', priority_color: '#ea580c', status_name: 'Warten auf Antwort', status_color: '#d97706', category_name: 'Hardware', requester_name: 'Anna Klein', assignee_name: 'Nicht zugewiesen', created_at: '2024-12-08T13:45:00Z', due_date: '2024-12-11T14:00:00Z', tags: ['printer','hardware','canon','empty-pages'] },
+      { id: 5, ticket_number: 'TK-2024-005', title: 'VPN Verbindung bricht ständig ab', description: 'Disconnect alle 10‑15 Minuten.', priority_name: 'Hoch', priority_color: '#ea580c', status_name: 'Neu', status_color: '#6b7280', category_name: 'Netzwerk', requester_name: 'Peter Schulz', assignee_name: 'Lisa Schmidt', created_at: '2024-12-09T07:30:00Z', due_date: '2024-12-13T10:00:00Z', tags: ['vpn','connection','homeoffice','network'] }
+    ];
+
+    // ---------- Rollen & Berechtigungen ----------
+    const roles = {
+      1: { name: 'Super Admin', permissions: { tickets:{create:true,read:true,update:true,delete:true,assign:true}, users:{create:true,read:true,update:true,delete:true}, reports:{view:true,export:true}, settings:{manage:true} } },
+      2: { name: 'IT Manager', permissions: { tickets:{create:true,read:true,update:true,assign:true}, users:{read:true}, reports:{view:true} } },
+      3: { name: 'Support Agent', permissions: { tickets:{create:false,read:true,update:true,assign:false} } },
+      4: { name: 'Team Lead', permissions: { tickets:{create:true,read:true,update:true,assign:true} } },
+      5: { name: 'Employee', permissions: { tickets:{create:true,read:true,update:false,assign:false} } },
+      6: { name: 'Client', permissions: { tickets:{create:true,read:true,update:false,assign:false} } },
+    };
+
+    // ---------- State ----------
+    let state = { user:null, tickets:[...demoTickets], sort:{key:'created_at',dir:'desc'}, filters:{q:'', status:'', prio:''} };
+
+    // ---------- Helpers ----------
+    const el = sel => document.querySelector(sel);
+    const els = sel => [...document.querySelectorAll(sel)];
+    const fmtDate = iso => iso? new Date(iso).toLocaleDateString('de-DE') : '-';
+    const chip = (text,color) => `<span class="chip" style="background:${color}20;color:${color}">${text}</span>`;
+    function showToast(type, msg){
+      const wrap = el('#toasts');
+      const div = document.createElement('div');
+      const base = 'px-4 py-3 rounded-xl shadow bg-white border flex items-start gap-2 min-w-[260px]';
+      const icon = type==='success'? 'fa-circle-check text-green-600' : type==='error'? 'fa-circle-xmark text-red-600' : type==='warning'? 'fa-triangle-exclamation text-amber-600' : 'fa-circle-info text-red-600';
+      div.className = base + ' fade-in';
+      div.innerHTML = `<i class="fa-solid ${icon} mt-0.5"></i><div class="text-sm">${msg}</div>`;
+      wrap.appendChild(div);
+      setTimeout(()=>{div.remove();}, 3000);
+    }
+
+    function can(permissionPath){
+      if(!state.user) return false;
+      const perms = roles[state.user.role_id]?.permissions || {};
+      const parts = permissionPath.split('.');
+      let cur = perms;
+      for(const p of parts){ cur = cur?.[p]; if(cur==null) return false; }
+      return cur === true;
+    }
+
+    function visibleTabRules(){
+      const adminBtn = els('[data-tab="admin"]')[0];
+      adminBtn.parentElement.classList.toggle('hidden', !can('users.read'));
+      const createBtn = els('[data-tab="create"]')[0];
+      createBtn.parentElement.classList.toggle('hidden', !can('tickets.create'));
+    }
+
+    // ---------- Login ----------
+    function renderLogin(){
+      const sel = el('#userSelect');
+      sel.innerHTML = demoUsers.map(u=>`<option value="${u.id}">${u.first_name} ${u.last_name} — ${u.role_name}</option>`).join('');
+    }
+
+    el('#btnLogin').addEventListener('click', ()=>{
+      const uid = +el('#userSelect').value;
+      state.user = demoUsers.find(u=>u.id===uid);
+      el('#login').classList.add('hidden');
+      el('#app').classList.remove('hidden');
+      el('#activeUserBadge').textContent = `${state.user.first_name} ${state.user.last_name} · ${roles[state.user.role_id].name}`;
+      visibleTabRules();
+      renderAll();
+      showToast('success', `Eingeloggt als ${roles[state.user.role_id].name}`);
+    });
+
+    el('#btnLogout').addEventListener('click', ()=>{
+      state.user=null; state={...state, user:null};
+      el('#app').classList.add('hidden');
+      el('#login').classList.remove('hidden');
+      showToast('info','Abgemeldet.');
+    });
+
+    // ---------- Tabs ----------
+    els('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+      const tab = btn.dataset.tab;
+      els('.tab').forEach(b=>b.classList.remove('active','bg-gray-100'));
+      btn.classList.add('active','bg-gray-100');
+      ['dashboard','tickets','create','dut','admin'].forEach(id=>{
+        el(`#view-${id}`).classList.toggle('hidden', id!==tab);
+      });
+      if(tab==='tickets') renderTickets();
+      if(tab==='admin') renderAdmin();
+    }));
+
+    els('[data-goto]').forEach(b=>b.addEventListener('click',()=>{
+      const tab=b.dataset.goto; els('.tab').find(x=>x.dataset.tab===tab).click();
+    }));
+
+    // ---------- Dashboard ----------
+    function renderDashboard(){
+      el('#metricAll').textContent = state.tickets.length;
+      const openNames = ['Neu','In Bearbeitung','Warten auf Antwort','Warten auf Genehmigung'];
+      el('#metricOpen').textContent = state.tickets.filter(t=>openNames.includes(t.status_name)).length;
+      const myName = `${state.user.first_name} ${state.user.last_name}`;
+      el('#metricMine').textContent = state.tickets.filter(t=> t.assignee_name===myName || t.requester_name===myName).length;
+      const sorted = [...state.tickets].sort((a,b)=> new Date(b.created_at)-new Date(a.created_at)).slice(0,5);
+      el('#recentList').innerHTML = sorted.map(t=>
+        `<li class="py-2 flex items-center justify-between">
+          <div>
+            <div class="font-semibold">${t.title}</div>
+            <div class="text-xs text-[var(--sub)]">${t.ticket_number} • ${t.requester_name} → ${t.assignee_name}</div>
+          </div>
+          <button class="text-red-600 text-sm" data-open="${t.id}">Details</button>
+        </li>`).join('');
+      const perm = roles[state.user.role_id].permissions;
+      el('#permView').textContent = JSON.stringify(perm, null, 2);
+    }
+
+    // ---------- Tickets ----------
+    function applyFilters(tks){
+      const q = state.filters.q.toLowerCase();
+      const status = state.filters.status; const prio = state.filters.prio;
+      return tks.filter(t=>{
+        const text = [t.title,t.description,t.requester_name,t.assignee_name,(t.tags||[]).join(' ')].join(' ').toLowerCase();
+        const okQ = !q || text.includes(q);
+        const okS = !status || t.status_name===status;
+        const okP = !prio || t.priority_name===prio;
+        return okQ && okS && okP;
+      }).sort((a,b)=>{
+        const k = state.sort.key; const dir = state.sort.dir==='asc'?1:-1;
+        let va = a[k]||''; let vb = b[k]||'';
+        if(k.includes('date')){ va=new Date(va).getTime(); vb=new Date(vb).getTime(); }
+        return va>vb? dir: va<vb? -dir: 0;
+      });
+    }
+
+    function renderTickets(){
+      const statusSel = el('#fStatus');
+      statusSel.innerHTML = ['<option value="">Alle Status</option>', ...statuses.map(s=>`<option>${s.name}</option>`)].join('');
+      const prioSel = el('#fPrio');
+      prioSel.innerHTML = ['<option value="">Alle Prioritäten</option>', ...priorities.map(p=>`<option>${p.name}</option>`)].join('');
+
+      const rows = el('#ticketRows');
+      const tks = applyFilters(state.tickets);
+      rows.innerHTML = tks.map(t=>
+        `<tr class="border-b">
+          <td class="py-2 pr-4 align-top">${t.ticket_number}</td>
+          <td class="py-2 pr-4 align-top">
+            <div class="font-semibold">${t.title}</div>
+            <div class="text-xs text-[var(--sub)]">${t.description}</div>
+          </td>
+          <td class="py-2 pr-4 align-top">${t.requester_name}</td>
+          <td class="py-2 pr-4 align-top">${t.assignee_name}</td>
+          <td class="py-2 pr-4 align-top">${chip(t.status_name, t.status_color)}</td>
+          <td class="py-2 pr-4 align-top">${chip(t.priority_name, t.priority_color)}</td>
+          <td class="py-2 pr-4 align-top">${fmtDate(t.due_date)}</td>
+          <td class="py-2 pr-4 align-top">
+            <button class="px-3 py-1 rounded-lg border hover:bg-gray-50" data-open="${t.id}"><i class="fa-regular fa-eye mr-1"></i>Details</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // Sorting
+    els('[data-sort]').forEach(btn=>btn.addEventListener('click',()=>{
+      const k = btn.dataset.sort;
+      state.sort.dir = (state.sort.key===k && state.sort.dir==='asc')? 'desc':'asc';
+      state.sort.key = k; renderTickets();
+    }));
+
+    // Filters
+    el('#q').addEventListener('input', (e)=>{state.filters.q = e.target.value; renderTickets();});
+    el('#fStatus').addEventListener('change', (e)=>{state.filters.status = e.target.value; renderTickets();});
+    el('#fPrio').addEventListener('change', (e)=>{state.filters.prio = e.target.value; renderTickets();});
+
+    // CSV Export
+    el('#btnExportCSV').addEventListener('click',()=>{
+      const tks = applyFilters(state.tickets);
+      const cols = ['ticket_number','title','requester_name','assignee_name','status_name','priority_name','due_date'];
+      const lines = [cols.join(',')].concat(tks.map(t=> cols.map(c=>`"${String(t[c]||'').replaceAll('"','\\"')}"`).join(',')));
+      const blob = new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='tickets.csv'; a.click();
+    });
+
+    // ---------- Ticket Modal ----------
+    document.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-open]');
+      if(!btn) return;
+      const id = +btn.dataset.open; const t = state.tickets.find(x=>x.id===id);
+      openModal(t);
+    });
+
+    function openModal(t){
+      el('#modalTitle').textContent = `${t.ticket_number} — ${t.title}`;
+      el('#modalBody').innerHTML = `
+        <div class="grid md:grid-cols-2 gap-2">
+          <div><span class="text-[var(--sub)]">Requester:</span> ${t.requester_name}</div>
+          <div><span class="text-[var(--sub)]">Assignee:</span> ${t.assignee_name}</div>
+          <div><span class="text-[var(--sub)]">Status:</span> ${chip(t.status_name,t.status_color)}</div>
+          <div><span class="text-[var(--sub)]">Prio:</span> ${chip(t.priority_name,t.priority_color)}</div>
+          <div class="md:col-span-2"><span class="text-[var(--sub)]">Beschreibung:</span> ${t.description}</div>
+          <div><span class="text-[var(--sub)]">Fällig:</span> ${fmtDate(t.due_date)}</div>
+          <div><span class="text-[var(--sub)]">Kategorie:</span> ${t.category_name}</div>
+        </div>`;
+      el('#modalTags').innerHTML = (t.tags||[]).map(tag=>`<span class="chip chip-blue">#${tag}</span>`).join('');
+
+      const me = `${state.user.first_name} ${state.user.last_name}`;
+      const actions = [];
+      const mayUpdate = can('tickets.update') && ( state.user.role_id<=2 || state.user.role_id===4 || (state.user.role_id===3 && t.assignee_name===me) );
+      const mayAssign = can('tickets.assign');
+      const mayDelete = can('tickets.delete');
+
+      if(mayUpdate){ actions.push(`<button class='px-3 py-2 rounded-lg border hover:bg-gray-50' data-act='edit' data-id='${t.id}'><i class='fa-solid fa-pen mr-1'></i>Bearbeiten</button>`); }
+      if(mayAssign){ actions.push(`<button class='px-3 py-2 rounded-lg border hover:bg-gray-50' data-act='assign' data-id='${t.id}'><i class='fa-solid fa-user-plus mr-1'></i>Zuweisen</button>`); }
+      if(mayDelete){ actions.push(`<button class='px-3 py-2 rounded-lg border hover:bg-red-50 text-red-600 border-red-200' data-act='delete' data-id='${t.id}'><i class='fa-solid fa-trash mr-1'></i>Löschen</button>`); }
+      el('#actionBtns').innerHTML = actions.join('') || '<div class="text-[var(--sub)]">Keine Aktionen verfügbar</div>';
+      el('#btnSaveChanges').classList.toggle('hidden', !mayUpdate);
+
+      el('#modal').classList.remove('hidden');
+    }
+
+    el('#btnCloseModal').addEventListener('click',()=> el('#modal').classList.add('hidden'));
+    el('#btnCloseModal2').addEventListener('click',()=> el('#modal').classList.add('hidden'));
+
+    document.addEventListener('click',(e)=>{
+      const a = e.target.closest('[data-act]'); if(!a) return;
+      const id = +a.dataset.id; const t = state.tickets.find(x=>x.id===id);
+      switch(a.dataset.act){
+        case 'edit': showToast('info','Bearbeitungsmodus aktiviert.'); break;
+        case 'assign': t.assignee_name = `${state.user.first_name} ${state.user.last_name}`; showToast('success','Ticket übernommen.'); renderAll(); openModal(t); break;
+        case 'delete':
+          if(!can('tickets.delete')) return showToast('error','Keine Berechtigung.');
+          state.tickets = state.tickets.filter(x=>x.id!==id); showToast('success','Ticket gelöscht.'); el('#modal').classList.add('hidden'); renderAll(); break;
+      }
+    });
+
+    // File upload simulation
+    const drop = el('#dropZone'); const fileInput = el('#fileInput'); const fileList = el('#fileList');
+    drop.addEventListener('click',()=>fileInput.click());
+    drop.addEventListener('dragover',e=>{e.preventDefault(); drop.classList.add('ring-2','ring-red-300');});
+    drop.addEventListener('dragleave',()=>drop.classList.remove('ring-2','ring-red-300'));
+    drop.addEventListener('drop',e=>{e.preventDefault(); drop.classList.remove('ring-2','ring-red-300'); handleFiles(e.dataTransfer.files);});
+    fileInput.addEventListener('change',e=>handleFiles(e.target.files));
+    function validateFile(f){ const ok = f.size<=10*1024*1024; if(!ok) showToast('warning', `${f.name} ist größer als 10 MB`); return ok; }
+    function handleFiles(files){
+      [...files].forEach(f=>{
+        if(!validateFile(f)) return; const li=document.createElement('li'); li.textContent=`${f.name} — Upload 0%`; fileList.appendChild(li);
+        let p=0; const iv=setInterval(()=>{ p+=10; li.textContent=`${f.name} — Upload ${p}%`; if(p>=100){ clearInterval(iv); li.textContent=`${f.name} — Fertig`; showToast('success', `${f.name} hochgeladen`); } }, 120);
+      });
+    }
+
+    // ---------- Create ----------
+    function renderCreate(){
+      const prioSel = el('#createForm select[name="prio"]');
+      prioSel.innerHTML = priorities.map(p=>`<option>${p.name}</option>`).join('');
+      const allowed = can('tickets.create');
+      el('#btnCreateTicket').disabled = !allowed;
+      el('#btnCreateTicket').classList.toggle('opacity-50', !allowed);
+    }
+
+    el('#btnCreateTicket').addEventListener('click',()=>{
+      if(!can('tickets.create')) return showToast('error','Keine Berechtigung zum Erstellen.');
+      const f = el('#createForm');
+      const id = Math.max(0,...state.tickets.map(t=>t.id))+1;
+      const nn = id.toString().padStart(3,'0');
+      const me = `${state.user.first_name} ${state.user.last_name}`;
+      const t = {
+        id,
+        ticket_number: `TK-2025-${nn}`,
+        title: f.title.value.trim()||'Ohne Titel',
+        description: f.desc.value.trim(),
+        priority_name: f.prio.value,
+        priority_color: priorities.find(p=>p.name===f.prio.value).color,
+        status_name: 'Neu', status_color: statuses[0].color,
+        category_name: f.category.value.trim()||'-',
+        requester_name: me, assignee_name: 'Nicht zugewiesen',
+        created_at: new Date().toISOString(),
+        due_date: f.due.value? new Date(f.due.value).toISOString(): '',
+        tags: (f.tags.value||'').split(',').map(s=>s.trim()).filter(Boolean)
+      };
+      state.tickets.unshift(t); f.reset(); renderAll(); showToast('success','Ticket erstellt.');
+    });
+
+    // ---------- Admin ----------
+    function renderAdmin(){
+      const body = el('#userRows');
+      if(!can('users.read')){ body.innerHTML = '<tr><td colspan="3" class="py-3 text-[var(--sub)]">Keine Berechtigung.</td></tr>'; return; }
+      body.innerHTML = demoUsers.map(u=>`<tr class="border-b"><td class="py-2 pr-4">${u.id}</td><td class="py-2 pr-4">${u.first_name} ${u.last_name}</td><td class="py-2 pr-4">${u.role_name}</td></tr>`).join('');
+    }
+
+    // ---------- Render All ----------
+    function renderAll(){ renderDashboard(); renderTickets(); renderCreate(); if(!el('#view-admin').classList.contains('hidden')) renderAdmin(); }
+
+    // ---------- Init ----------
+    renderLogin();
+  </script>
+</body>
+</html>
